@@ -1,6 +1,6 @@
 // PF Juegos sin internet: guarda el índice, sus librerías y la última lista de juegos.
-const C = 'pfj-v1';
-const CORE = ['/', '/hub.js', '/hub.css', '/games.js', '/manifest.webmanifest', '/icon.svg',
+const C = 'pfj-v2';
+const CORE = ['/', '/hub.js', '/hub.css', '/games.js', '/pf-lang.js', '/pf-lang-dict.js', '/manifest.webmanifest', '/icon.svg',
   'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'];
 

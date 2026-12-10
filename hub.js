@@ -86,10 +86,21 @@
   // Si eso falla se usa la última lista buena guardada y, si no hay, la de games.js.
   function fromManifest(m) {
     const base = String(m.url || '').replace(/\/+$/, '');
-    const fill = (p, c, id) => (/^https?:/.test(p) ? p : base + (p.startsWith('/') ? p : '/' + p)).replace(/\{code\}/g, c).replace(/\{id\}/g, id || '');
-    const one = (e, order, raw = e.id) => ({
-      id: String(e.id), name: e.name || e.id, emoji: e.emoji || '🎮', color: e.color || '#3fa7ff',
-      group: e.group || '', desc: e.desc || '', tags: e.tags || [], order, online: !!e.needsInternet,
+    const fill = (p, c, id) => window.PFL.u((/^https?:/.test(p) ? p : base + (p.startsWith('/') ? p : '/' + p)).replace(/\{code\}/g, c).replace(/\{id\}/g, id || ''));
+    // Bilingüe: name/desc/tags pueden venir como { es, en } o con name_en / desc_en / tags_en.
+    const es = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v.es || v.en || '' : v);
+    const enOf = (v, alt) => (v && typeof v === 'object' && !Array.isArray(v) ? v.en : alt);
+    const teach = (e) => {
+      const d = {};
+      const put = (a, b) => { if (a && b && typeof a === 'string') d[a] = b; };
+      put(es(e.name), enOf(e.name, e.name_en)); put(es(e.desc), enOf(e.desc, e.desc_en)); put(es(e.group), enOf(e.group, e.group_en));
+      const t = Array.isArray(e.tags) ? e.tags : [], te = Array.isArray(e.tags_en) ? e.tags_en : [];
+      t.forEach((x, i) => put(es(x), enOf(x, te[i])));
+      window.PFL.add(d);
+    };
+    const one = (e, order, raw = e.id) => (teach(e), {
+      id: String(e.id), name: es(e.name) || e.id, emoji: e.emoji || '🎮', color: e.color || '#3fa7ff',
+      group: es(e.group) || '', desc: es(e.desc) || '', tags: (e.tags || []).map(es), order, online: !!e.needsInternet,
       players: { min: e.players?.min ?? 1, max: e.players?.max ?? 1 },
       tv: (c) => fill(e.tv || '/?hub={code}', c, raw),
       pad: e.pad ? (c) => fill(e.pad, c, raw) : null,
@@ -99,7 +110,7 @@
     });
     const order = Number.isFinite(m.order) ? m.order : 100;
     if (Array.isArray(m.entries) && m.entries.length) {
-      return m.entries.filter((e) => !e.hidden).map((e, i) => one({ ...m, ...e, id: `${m.id}-${e.id}`, tags: e.tags || m.tags }, order + i / 100, e.id));
+      return m.entries.filter((e) => !e.hidden).map((e, i) => one({ ...m, ...e, id: `${m.id}-${e.id}`, tags: e.tags || m.tags, tags_en: e.tags ? e.tags_en : m.tags_en, name_en: e.name ? e.name_en : m.name_en, desc_en: e.desc ? e.desc_en : m.desc_en }, order + i / 100, e.id));
     }
     return [one(m, order)];
   }
@@ -140,7 +151,7 @@
     document.body.className = 'mode-tv';
     app.innerHTML = `
       <header class="top">
-        <div class="logo"><span class="logo-em">🎮</span><b>PF</b>&nbsp;Juegos</div>
+        <div class="logo" data-pfl-skip><span class="logo-em">🎮</span><b>PF</b>&nbsp;Juegos</div>
         <div class="sp"></div>
         <div class="clock" id="clock"></div>
         <button class="fsbtn" id="fs" data-nav>⛶ Pantalla completa</button>
@@ -277,6 +288,7 @@
     const send = (p, m) => { try { p.conn.open && p.conn.send(m); } catch {} };
     const roster = () => players.map((p) => ({ slot: p.slot, name: p.name, av: p.av }));
     const broadcast = (m) => players.forEach((p) => send(p, m));
+    window.PFL.on((l) => broadcast({ t: 'lang', lang: l }));
 
     function onMsg(conn, d) {
       if (!d || !d.t) return;
@@ -296,7 +308,7 @@
         }
         p.name = String(d.name || 'Jugador').slice(0, 14);
         p.av = String(d.av || '🙂').slice(0, 4);
-        send(p, { t: 'welcome', slot: p.slot, color: color(p.slot), code, max: MAX_PLAYERS });
+        send(p, { t: 'welcome', slot: p.slot, color: color(p.slot), code, max: MAX_PLAYERS, lang: window.PFL.lang });
         if (!prev) toast(`<span style="color:${color(p.slot)}">${esc(p.av)} ${esc(p.name)}</span> se sumó como jugador ${p.slot}`);
         renderSlots(); broadcast({ t: 'roster', list: roster() });
         return;
@@ -310,6 +322,7 @@
         case 'pick': launch(d.g, p.pid); break;
         case 'nav': moveFocus(d.d); break;
         case 'ok': document.activeElement?.click?.(); break;
+        case 'lang': window.PFL.set(d.lang); break;
       }
     }
     function drop(conn) {
@@ -513,6 +526,7 @@
       conn = c;
       c.on('open', () => c.send({ t: 'hello', pid, name: prof.name || 'Jugador', av: prof.av || '🙂' }));
       c.on('data', onMsg);
+      if (!window.__pflPad) { window.__pflPad = 1; window.PFL.on((l, silent) => { if (!silent && conn?.open) conn.send({ t: 'lang', lang: l }); }); }
       c.on('close', () => {
         if (c !== conn || away) return;
         conn = null; sel = null;
@@ -525,10 +539,12 @@
       switch (d.t) {
         case 'welcome':
           me = { slot: d.slot, color: d.color };
+          if (d.lang) window.PFL.set(d.lang, true);
           document.documentElement.style.setProperty('--me', d.color);
           renderMe(); setState('ok', '✔ Conectado. ¡Elegí un juego!'); vib([30, 50, 30]);
           $('#cover').classList.remove('show');
           break;
+        case 'lang': window.PFL.set(d.lang, true); break;
         case 'roster':
           $('#others').innerHTML = (d.list || []).map((p) => `<span class="oc${me && p.slot === me.slot ? ' mine' : ''}" style="--pc:${COLORS[(p.slot - 1) % COLORS.length]}">${esc(p.av)} ${esc(p.name)}</span>`).join('');
           break;
