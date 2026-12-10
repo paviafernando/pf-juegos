@@ -373,7 +373,7 @@
     lang = q === 'es' || q === 'en' || q === 'both' ? q : st === 'en' || st === 'both' ? st : 'es';
     if (q) { try { localStorage.setItem(KEY, lang); } catch (e) {} }
     add(window.PFL_DICT);
-    try { if (/[?&](tv|hub)\b/.test(location.search)) document.documentElement.className += ' pfl-tvh'; } catch (e) {}
+    try { if (/[?&](tv|hub)\b/.test(location.search) && !matchMedia('(pointer:coarse)').matches) document.documentElement.className += ' pfl-tvh'; } catch (e) {}
   })();
 
   window.addEventListener('keydown', function (e) {
