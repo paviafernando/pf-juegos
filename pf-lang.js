@@ -55,7 +55,7 @@
       if (m) {
         var out = pats[i].en, p = pats[i];
         for (var j = 0; j < p.order.length; j++) {
-          var val = m[j + 1], tv = core(val);
+          var val = m[j + 1], tv = en(val);
           out = out.split('{' + p.order[j] + '}').join(tv == null ? val : tv);
         }
         return caseLike(s, out);
