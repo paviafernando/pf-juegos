@@ -90,17 +90,19 @@
     // Bilingüe: name/desc/tags pueden venir como { es, en } o con name_en / desc_en / tags_en.
     const es = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v.es || v.en || '' : v);
     const enOf = (v, alt) => (v && typeof v === 'object' && !Array.isArray(v) ? v.en : alt);
+    // tags puede ser una lista o { es: [...], en: [...] }
+    const tagsEs = (v) => (Array.isArray(v) ? v.map(es) : v && Array.isArray(v.es) ? v.es : []);
     const teach = (e) => {
       const d = {};
       const put = (a, b) => { if (a && b && typeof a === 'string') d[a] = b; };
       put(es(e.name), enOf(e.name, e.name_en)); put(es(e.desc), enOf(e.desc, e.desc_en)); put(es(e.group), enOf(e.group, e.group_en));
-      const t = Array.isArray(e.tags) ? e.tags : [], te = Array.isArray(e.tags_en) ? e.tags_en : [];
+      const t = tagsEs(e.tags), te = Array.isArray(e.tags_en) ? e.tags_en : e.tags && Array.isArray(e.tags.en) ? e.tags.en : [];
       t.forEach((x, i) => put(es(x), enOf(x, te[i])));
       window.PFL.add(d);
     };
     const one = (e, order, raw = e.id) => (teach(e), {
       id: String(e.id), name: es(e.name) || e.id, emoji: e.emoji || '🎮', color: e.color || '#3fa7ff',
-      group: es(e.group) || '', desc: es(e.desc) || '', tags: (e.tags || []).map(es), order, online: !!e.needsInternet,
+      group: es(e.group) || '', desc: es(e.desc) || '', tags: tagsEs(e.tags), order, online: !!e.needsInternet,
       players: { min: e.players?.min ?? 1, max: e.players?.max ?? 1 },
       tv: (c) => fill(e.tv || '/?hub={code}', c, raw),
       pad: e.pad ? (c) => fill(e.pad, c, raw) : null,
